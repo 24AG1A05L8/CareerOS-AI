@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -136,7 +137,7 @@ fun ProjectsPortfolioScreen(
                         else -> {}
                     }
 
-                    items(projects, key = { it.id.ifBlank { it.title } }) { proj ->
+                    itemsIndexed(projects, key = { idx, p -> p.id.ifBlank { "proj_${idx}_${p.title}" } }) { _, proj ->
                         val statusColor = when (ProjectStatus.fromRaw(proj.status)) {
                             ProjectStatus.COMPLETED -> CareerTheme.colors.success
                             ProjectStatus.IN_PROGRESS -> CareerTheme.colors.cyan
@@ -321,7 +322,10 @@ fun ProjectsPortfolioScreen(
                                             type = "text/plain"
                                             putExtra(Intent.EXTRA_TEXT, shareText)
                                         }
-                                        context.startActivity(Intent.createChooser(intent, "Share Portfolio"))
+                                        try {
+                                            context.startActivity(Intent.createChooser(intent, "Share Portfolio"))
+                                        } catch (_: Exception) {
+                                        }
                                     }) {
                                         Icon(Icons.Rounded.Share, null)
                                         Spacer(Modifier.width(4.dp))

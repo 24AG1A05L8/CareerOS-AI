@@ -110,7 +110,7 @@ class CareerOsViewModel(
     private val _demoInterviews = MutableStateFlow(CompetitionDemoData.demoInterviews(currentUserId))
     private val _demoLearningItems = MutableStateFlow(CompetitionDemoData.demoLearningItems(currentUserId))
 
-    private val _cloudProfileSeeded = MutableStateFlow(false)
+    private val _isSeedingCloud = MutableStateFlow(false)
 
     private val profileFlow = if (isDemoMode || repository == null) {
         _demoProfile
@@ -323,7 +323,10 @@ class CareerOsViewModel(
                 _demoProfile.value = clean
                 notify("Profile updated in Demo Mode")
                 if (generateInitialRoadmap) {
-                    generatePersonalizedRoadmap(clean.selectedCareer.ifBlank { clean.desiredRole.ifBlank { "AI Engineer" } })
+                    generatePersonalizedRoadmap(
+                        targetCareer = clean.selectedCareer.ifBlank { clean.desiredRole.ifBlank { "AI Engineer" } },
+                        overrideProfile = clean
+                    )
                 }
                 onDone()
             } else {
@@ -331,7 +334,10 @@ class CareerOsViewModel(
                     .onSuccess {
                         notify("Profile saved to cloud")
                         if (generateInitialRoadmap) {
-                            generatePersonalizedRoadmap(clean.selectedCareer.ifBlank { clean.desiredRole.ifBlank { "AI Engineer" } })
+                            generatePersonalizedRoadmap(
+                                targetCareer = clean.selectedCareer.ifBlank { clean.desiredRole.ifBlank { "AI Engineer" } },
+                                overrideProfile = clean
+                            )
                         }
                         onDone()
                     }
@@ -366,14 +372,15 @@ class CareerOsViewModel(
             return
         }
         viewModelScope.launch {
-            if (_cloudProfileSeeded.value) return@launch
-            _cloudProfileSeeded.value = true
-            repository.seedCompetitionDemoData()
-                .onSuccess { notify("Competition Demo Data loaded into your Firestore workspace!") }
-                .onFailure {
-                    _cloudProfileSeeded.value = false
-                    notify("Could not load demo data: ${it.localizedMessage}")
-                }
+            if (_isSeedingCloud.value) return@launch
+            _isSeedingCloud.value = true
+            try {
+                repository.seedCompetitionDemoData()
+                    .onSuccess { notify("Competition Demo Data loaded into your Firestore workspace!") }
+                    .onFailure { notify("Could not load demo data: ${it.localizedMessage}") }
+            } finally {
+                _isSeedingCloud.value = false
+            }
         }
     }
 
@@ -390,10 +397,10 @@ class CareerOsViewModel(
     }
 
     // --- Module 2: AI Career Roadmap ---
-    fun generatePersonalizedRoadmap(targetCareer: String) {
+    fun generatePersonalizedRoadmap(targetCareer: String, overrideProfile: UserProfile? = null) {
         viewModelScope.launch {
             _roadmapGenLoading.value = true
-            val p = workspace.value.profile
+            val p = overrideProfile ?: workspace.value.profile
             val skillsStr = workspace.value.skills.joinToString { "${it.name} (${it.proficiency}%)" }
             val ctx = "Name: ${p.fullName}, Degree: ${p.degree} ${p.branch}, Experience: ${p.experienceLevel}, Interests: ${p.interests.joinToString()}, Skills: $skillsStr"
             aiService.generateRoadmap(currentUserId, targetCareer, ctx)
@@ -942,19 +949,36 @@ class CareerOsViewModel(
     }
 
     fun logFocusSession(minutes: Int, topic: String) {
-        val cleanTopic = topic.trim().ifBlank { "Deep Focus Study" }
-        val hoursAdded = (minutes / 25).coerceAtLeast(1)
-        val current = workspace.value.profile
-        saveProfile(
-            current.copy(learningHours = current.learningHours + hoursAdded)
-        )
-        saveLearningActivity(
-            title = "Focus Session (${minutes}m): ${cleanTopic.take(45)}",
-            category = current.selectedCareer.ifBlank { "Career Prep" },
-            type = LearningItemType.STUDY_PLAN,
-            content = "Completed $minutes minutes of distraction-free study on $cleanTopic (+${hoursAdded}h logged to workspace).",
-            scorePercent = 100
-        )
+        viewModelScope.launch {
+            val cleanTopic = topic.trim().ifBlank { "Deep Focus Study" }
+            val hoursAdded = (minutes / 25).coerceAtLeast(1)
+            val current = workspace.value.profile
+            val updatedProfile = current.copy(
+                userId = currentUserId,
+                onboardingDone = true,
+                learningHours = current.learningHours + hoursAdded
+            )
+            val item = LearningActivityItem(
+                id = if (isDemoMode) "learn_${UUID.randomUUID().toString().take(6)}" else "",
+                userId = currentUserId,
+                title = "Focus Session (${minutes}m): ${cleanTopic.take(45)}",
+                category = current.selectedCareer.ifBlank { "Career Prep" },
+                itemType = LearningItemType.STUDY_PLAN.name,
+                content = "Completed $minutes minutes of distraction-free study on $cleanTopic (+${hoursAdded}h logged to workspace).",
+                scorePercent = 100,
+                completed = true
+            )
+            if (isDemoMode || repository == null) {
+                _demoProfile.value = updatedProfile
+                _demoLearningItems.update { listOf(item) + it }
+                notify("Logged ${minutes}m focus session (+${hoursAdded}h)")
+            } else {
+                repository.saveUserProfile(updatedProfile)
+                repository.saveLearningItem(item)
+                    .onSuccess { notify("Logged ${minutes}m focus session (+${hoursAdded}h)") }
+                    .onFailure { notify("Focus log failed: ${it.localizedMessage}") }
+            }
+        }
     }
 
     fun generateOutreachMessage(

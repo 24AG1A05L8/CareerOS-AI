@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -335,7 +336,7 @@ fun LearningHubScreen(
         item {
             SectionHeader("Learning History & Bookmarks", "${learningItems.size} saved items")
         }
-        items(learningItems, key = { it.id.ifBlank { it.title } }) { item ->
+        itemsIndexed(learningItems, key = { idx, item -> item.id.ifBlank { "learn_${idx}_${item.title}" } }) { _, item ->
             GlassCard {
                 Row(
                     modifier = Modifier.fillMaxWidth(),

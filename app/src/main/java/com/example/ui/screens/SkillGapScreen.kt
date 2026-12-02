@@ -13,7 +13,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -194,7 +194,7 @@ fun SkillGapScreen(
         item {
             SectionHeader("Your Skills (Adjust sliders & re-run analysis)", "${skills.size} tracked")
         }
-        items(skills, key = { it.id.ifBlank { it.name } }) { sk ->
+        itemsIndexed(skills, key = { idx, sk -> sk.id.ifBlank { "skill_${idx}_${sk.name}" } }) { _, sk ->
             var sliderVal by remember(sk.id, sk.proficiency) { mutableFloatStateOf(sk.proficiency.toFloat()) }
             GlassCard {
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {

@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -197,7 +198,7 @@ fun OpportunitiesScreen(
                 item {
                     SectionHeader("Application Tracker", "Update statuses across Saved -> Applied -> Selected")
                 }
-                items(applications, key = { it.id.ifBlank { it.opportunityId } }) { app ->
+                itemsIndexed(applications, key = { idx, app -> app.id.ifBlank { "app_${idx}_${app.opportunityId}" } }) { _, app ->
                     GlassCard {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(app.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))

@@ -1,17 +1,17 @@
 package com.example.ui.screens
 
-import androidx.compose.foundation.BorderStroke
+import android.content.Intent
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -22,43 +22,53 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.TrendingUp
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Event
-import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Explore
+import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Psychology
 import androidx.compose.material.icons.rounded.RadioButtonUnchecked
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.School
+import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Timeline
+import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material.icons.rounded.WorkOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.demo.CompetitionDemoData
 import com.example.data.model.DemoViewRole
 import com.example.data.model.ProjectStatus
 import com.example.data.model.RoadmapStatus
-import com.example.ui.components.AnimatedCounterText
 import com.example.ui.components.GlassCard
 import com.example.ui.components.ReadinessCircularGauge
 import com.example.ui.components.SectionHeader
@@ -67,11 +77,6 @@ import com.example.ui.components.StatusBadge
 import com.example.ui.components.WeeklyLearningBarChart
 import com.example.ui.theme.CareerTheme
 import com.example.ui.viewmodel.CareerWorkspaceState
-
-import android.content.Intent
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Timer
-import androidx.compose.ui.platform.LocalContext
 
 object AppRoute {
     const val DASHBOARD = "dashboard"
@@ -87,7 +92,15 @@ object AppRoute {
     const val PROFILE = "profile"
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+private data class HomeModuleTile(
+    val route: String,
+    val title: String,
+    val subtitle: String,
+    val badge: String,
+    val icon: ImageVector,
+    val accent: Color
+)
+
 @Composable
 fun DashboardScreen(
     state: CareerWorkspaceState,
@@ -100,6 +113,12 @@ fun DashboardScreen(
     onOpenAiAgent: () -> Unit
 ) {
     val context = LocalContext.current
+    var showAnalyticsPage by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = showAnalyticsPage) {
+        showAnalyticsPage = false
+    }
+
     val profile = state.profile
     val totalTasks = state.roadmapStages.sumOf { it.tasks.size }.coerceAtLeast(1)
     val completedTasks = state.roadmapStages.sumOf { s -> s.tasks.count { it.completed } }
@@ -109,31 +128,113 @@ fun DashboardScreen(
     val firstName = profile.fullName.substringBefore(" ").ifBlank { "Student" }
     val cardSpacing = if (compactCards) 10.dp else 14.dp
 
+    if (showAnalyticsPage) {
+        DashboardAnalyticsSubPage(
+            state = state,
+            readinessTarget = readinessTarget,
+            coachTone = coachTone,
+            completedSkills = completedSkills,
+            builtProjects = builtProjects,
+            roadmapPct = roadmapPct,
+            onBack = { showAnalyticsPage = false },
+            onNavigate = onNavigate
+        )
+        return
+    }
+
+    val moduleTiles = listOf(
+        HomeModuleTile(
+            route = AppRoute.DISCOVERY,
+            title = "Career Discovery",
+            subtitle = "Assessments & 3-way compare",
+            badge = "AI Match",
+            icon = Icons.Rounded.Explore,
+            accent = CareerTheme.colors.cyan
+        ),
+        HomeModuleTile(
+            route = AppRoute.ROADMAP,
+            title = "Career Roadmap",
+            subtitle = "Milestones, tasks & deadlines",
+            badge = "$roadmapPct% Done",
+            icon = Icons.Rounded.Timeline,
+            accent = CareerTheme.colors.violet
+        ),
+        HomeModuleTile(
+            route = AppRoute.LEARNING,
+            title = "Learning Hub",
+            subtitle = "Tutor, quizzes & flashcards",
+            badge = "${state.learningItems.size} Saved",
+            icon = Icons.Rounded.Psychology,
+            accent = CareerTheme.colors.success
+        ),
+        HomeModuleTile(
+            route = AppRoute.SKILL_GAP,
+            title = "Skill Gap Analyzer",
+            subtitle = "Self-reported vs. role targets",
+            badge = "${state.skills.size} Skills",
+            icon = Icons.Rounded.Bolt,
+            accent = CareerTheme.colors.warning
+        ),
+        HomeModuleTile(
+            route = AppRoute.PROJECTS,
+            title = "Projects & Portfolio",
+            subtitle = "Idea lab, README & showcase",
+            badge = "${state.projects.size} Built",
+            icon = Icons.Rounded.Code,
+            accent = CareerTheme.colors.cyan
+        ),
+        HomeModuleTile(
+            route = AppRoute.OPPORTUNITIES,
+            title = "Opportunities",
+            subtitle = "Catalog & application tracker",
+            badge = "${state.applications.size} Tracked",
+            icon = Icons.Rounded.WorkOutline,
+            accent = CareerTheme.colors.violet
+        ),
+        HomeModuleTile(
+            route = AppRoute.RESUME,
+            title = "Resume & PDF",
+            subtitle = "Builder, export & ATS check",
+            badge = "${state.resumes.size} Drafts",
+            icon = Icons.Rounded.Description,
+            accent = CareerTheme.colors.success
+        ),
+        HomeModuleTile(
+            route = AppRoute.INTERVIEW,
+            title = "Mock Interview",
+            subtitle = "Voice/text Q&A & rubrics",
+            badge = "${state.interviews.size} Reports",
+            icon = Icons.Rounded.Mic,
+            accent = Color(0xFFEC4899)
+        ),
+        HomeModuleTile(
+            route = AppRoute.TOOLKIT,
+            title = "Career Toolkit",
+            subtitle = "Focus timer, outreach & offers",
+            badge = "4 Tools",
+            icon = Icons.Rounded.Timer,
+            accent = CareerTheme.colors.cyan
+        ),
+        HomeModuleTile(
+            route = AppRoute.PROFILE,
+            title = "Options & Settings",
+            subtitle = "Coach tone, goals & theme",
+            badge = "Customize",
+            icon = Icons.Rounded.Settings,
+            accent = CareerTheme.colors.warning
+        )
+    )
+
     LazyColumn(
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(cardSpacing),
         modifier = Modifier.fillMaxSize()
     ) {
-        // Role Switcher in Demo Mode (Student / Mentor / Admin Analytics)
         if (state.isDemoMode) {
             item {
                 GlassCard(borderColor = CareerTheme.colors.cyan.copy(alpha = 0.45f)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            StatusBadge("COMPETITION DEMO TOUR • SAMPLE DATA", CareerTheme.colors.cyan)
-                            Spacer(Modifier.height(6.dp))
-                            Text(
-                                "Switch Persona View or Jump Directly to Any Module",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = CareerTheme.colors.textPrimary
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(8.dp))
+                    StatusBadge("COMPETITION DEMO TOUR • SAMPLE DATA", CareerTheme.colors.cyan)
+                    Spacer(Modifier.height(6.dp))
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -150,7 +251,6 @@ fun DashboardScreen(
             }
         }
 
-        // Mentor or Admin Views in Demo Mode
         if (state.isDemoMode && state.demoViewRole == DemoViewRole.MENTOR) {
             item { MentorDemoDashboard(onNavigate = onNavigate) }
             return@LazyColumn
@@ -160,7 +260,7 @@ fun DashboardScreen(
             return@LazyColumn
         }
 
-        // Welcome Banner
+        // Compact Welcome + Readiness Summary Card
         item {
             Box(
                 modifier = Modifier
@@ -174,221 +274,267 @@ fun DashboardScreen(
                             )
                         )
                     )
-                    .padding(18.dp)
+                    .padding(16.dp)
             ) {
                 Column {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        StatusBadge(
-                            text = profile.selectedCareer.ifBlank { "Career Path Pending" },
-                            color = CareerTheme.colors.cyan
-                        )
-                        StatusBadge(
-                            text = "${profile.streakDays}d Streak",
-                            color = CareerTheme.colors.warning
-                        )
+                        Column(modifier = Modifier.weight(1f)) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                StatusBadge(
+                                    text = profile.selectedCareer.ifBlank { "Career Path" },
+                                    color = CareerTheme.colors.cyan
+                                )
+                                StatusBadge(
+                                    text = "${profile.streakDays}d Streak",
+                                    color = CareerTheme.colors.warning
+                                )
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(
+                                text = "Hi, $firstName!",
+                                style = MaterialTheme.typography.headlineLarge,
+                                color = CareerTheme.colors.textPrimary
+                            )
+                            Text(
+                                text = "Goal: $readinessTarget% • ${profile.learningHours}h logged",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = CareerTheme.colors.textSecondary
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        ReadinessCircularGauge(score = state.readiness.totalScore, size = 94.dp)
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = "Welcome back, $firstName!",
-                        style = MaterialTheme.typography.headlineLarge,
-                        color = CareerTheme.colors.textPrimary
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Text(
-                        text = "Your career journey is progressing. Let's build your future.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = CareerTheme.colors.textSecondary
-                    )
+
                     Spacer(Modifier.height(12.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
                             onClick = onOpenAiAgent,
-                            colors = ButtonDefaults.buttonColors(containerColor = CareerTheme.colors.violet)
+                            colors = ButtonDefaults.buttonColors(containerColor = CareerTheme.colors.violet),
+                            modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Ask CareerOS AI")
+                            Text("Ask AI", maxLines = 1)
                         }
-                        OutlinedButton(onClick = { onNavigate(AppRoute.ROADMAP) }) {
-                            Text("View Roadmap")
-                        }
-                    }
-                }
-            }
-        }
-
-        // A. Explainable Career Readiness Card
-        item {
-            GlassCard(
-                borderColor = CareerTheme.colors.violet.copy(alpha = 0.4f),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                SectionHeader(
-                    title = "Career Readiness Score",
-                    subtitle = "Target Goal: $readinessTarget% • Coach Mode: $coachTone",
-                    action = {
-                        OutlinedButton(onClick = {
-                            val summary = buildString {
-                                appendLine("CareerOS Progress Snapshot — ${profile.fullName}")
-                                appendLine("Target Career: ${profile.selectedCareer.ifBlank { profile.desiredRole }}")
-                                appendLine("Readiness Score: ${state.readiness.totalScore}/100 (Goal: $readinessTarget%)")
-                                appendLine("Skills Mastered: $completedSkills/${state.skills.size} • Projects Built: $builtProjects/${state.projects.size}")
-                                appendLine("Roadmap: $roadmapPct% • Streak: ${profile.streakDays} days • Study Hours: ${profile.learningHours}h")
-                            }
-                            val intent = Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, summary)
-                            }
-                            context.startActivity(Intent.createChooser(intent, "Share Progress Snapshot"))
-                        }) {
-                            Icon(Icons.Rounded.Share, null, Modifier.size(16.dp))
-                            Spacer(Modifier.width(4.dp))
-                            Text("Share")
-                        }
-                    }
-                )
-                Spacer(Modifier.height(14.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ReadinessCircularGauge(score = state.readiness.totalScore, size = 122.dp)
-                    Spacer(Modifier.width(16.dp))
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        ReadinessFactorRow("Skills (25%)", state.readiness.skillsScore, CareerTheme.colors.cyan)
-                        ReadinessFactorRow("Projects (20%)", state.readiness.projectsScore, CareerTheme.colors.violet)
-                        ReadinessFactorRow("Learning (20%)", state.readiness.learningScore, CareerTheme.colors.success)
-                        ReadinessFactorRow("Resume (15%)", state.readiness.resumeScore, CareerTheme.colors.warning)
-                        ReadinessFactorRow("Interview (20%)", state.readiness.interviewScore, Color(0xFFEC4899))
-                    }
-                }
-            }
-        }
-
-        // Quick Toolkit Shortcuts
-        item {
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedButton(onClick = { onNavigate(AppRoute.TOOLKIT) }) {
-                    Icon(Icons.Rounded.Timer, null, Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Focus Timer & Simulator")
-                }
-                OutlinedButton(onClick = { onNavigate(AppRoute.DISCOVERY) }) {
-                    Icon(Icons.Rounded.AutoAwesome, null, Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Discover Careers")
-                }
-                OutlinedButton(onClick = { onNavigate(AppRoute.INTERVIEW) }) {
-                    Icon(Icons.Rounded.Psychology, null, Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Mock Interview")
-                }
-                OutlinedButton(onClick = { onNavigate(AppRoute.RESUME) }) {
-                    Icon(Icons.Rounded.Description, null, Modifier.size(16.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Resume & PDF")
-                }
-            }
-        }
-
-        // 8 KPI Cards (2-column adaptive FlowRow)
-        item {
-            val kpis = listOf(
-                Triple("Skills Mastered", "$completedSkills / ${state.skills.size}", Icons.Rounded.Bolt),
-                Triple("Projects Built", "$builtProjects / ${state.projects.size}", Icons.Rounded.Code),
-                Triple("Learning Hours", "${profile.learningHours}h", Icons.Rounded.Schedule),
-                Triple("Applications", "${state.applications.size}", Icons.Rounded.WorkOutline),
-                Triple("Roadmap Done", "$roadmapPct%", Icons.Rounded.Timeline),
-                Triple("Deadlines", "${state.applications.count { it.deadline.isNotBlank() }}", Icons.Rounded.Event),
-                Triple("Weekly Streak", "${profile.streakDays} Days", Icons.Rounded.LocalFireDepartment),
-                Triple("Interviews", "${state.interviews.size}", Icons.Rounded.Psychology)
-            )
-            FlowRow(
-                maxItemsInEachRow = 2,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                kpis.forEach { (label, value, icon) ->
-                    GlassCard(
-                        modifier = Modifier.weight(1f),
-                        contentPadding = PaddingValues(14.dp)
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(icon, contentDescription = null, tint = CareerTheme.colors.cyan, modifier = Modifier.size(18.dp))
+                        OutlinedButton(
+                            onClick = { showAnalyticsPage = true },
+                            modifier = Modifier.weight(1f).testTag("open_analytics_page_button")
+                        ) {
+                            Icon(Icons.Rounded.BarChart, null, Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(label, style = MaterialTheme.typography.bodySmall, color = CareerTheme.colors.textSecondary)
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        val numeric = value.takeWhile { it.isDigit() }.toIntOrNull()
-                        if (numeric != null && value.all { it.isDigit() || it == '%' || it == 'h' }) {
-                            AnimatedCounterText(
-                                targetValue = numeric,
-                                suffix = value.dropWhile { it.isDigit() },
-                                style = MaterialTheme.typography.headlineMedium
-                            )
-                        } else {
-                            Text(
-                                value,
-                                style = MaterialTheme.typography.headlineMedium,
-                                color = CareerTheme.colors.textPrimary,
-                                fontWeight = FontWeight.Bold
-                            )
+                            Text("Analytics", maxLines = 1)
                         }
                     }
                 }
             }
         }
 
-        // I. Personalized Daily Challenge
+        // Daily Challenge Pill
         item {
             GlassCard(
                 borderColor = if (profile.dailyChallengeCompleted) CareerTheme.colors.success else CareerTheme.colors.warning.copy(alpha = 0.6f),
-                onClick = onToggleDailyChallenge
+                onClick = onToggleDailyChallenge,
+                contentPadding = PaddingValues(14.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = if (profile.dailyChallengeCompleted) Icons.Rounded.CheckCircle else Icons.Rounded.RadioButtonUnchecked,
                         contentDescription = "Toggle Daily Challenge",
                         tint = if (profile.dailyChallengeCompleted) CareerTheme.colors.success else CareerTheme.colors.warning,
-                        modifier = Modifier.size(28.dp)
+                        modifier = Modifier.size(24.dp)
                     )
-                    Spacer(Modifier.width(12.dp))
+                    Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            if (profile.dailyChallengeCompleted) "Daily Challenge Completed (+1h logged!)" else "Today's Personalized Challenge",
-                            style = MaterialTheme.typography.titleSmall,
+                            if (profile.dailyChallengeCompleted) "Daily Challenge Done (+1h)" else "Today's Challenge",
+                            style = MaterialTheme.typography.labelMedium,
                             color = if (profile.dailyChallengeCompleted) CareerTheme.colors.success else CareerTheme.colors.warning
                         )
-                        Spacer(Modifier.height(2.dp))
                         Text(
                             profile.dailyChallengeTitle,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = CareerTheme.colors.textPrimary
+                            style = MaterialTheme.typography.bodySmall,
+                            color = CareerTheme.colors.textPrimary,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
             }
         }
 
-        // B. Weekly Progress Chart
+        // Clean Home Directory Grid -> Tap any option name to go directly to that dedicated page
+        item {
+            SectionHeader(
+                title = "CareerOS Workspace",
+                subtitle = "Tap any option below to open its dedicated page"
+            )
+            Spacer(Modifier.height(10.dp))
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                moduleTiles.chunked(2).forEach { rowTiles ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        rowTiles.forEach { tile ->
+                            GlassCard(
+                                onClick = { onNavigate(tile.route) },
+                                borderColor = tile.accent.copy(alpha = 0.35f),
+                                contentPadding = PaddingValues(14.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxHeight()
+                                    .testTag("home_tile_${tile.route}")
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(tile.accent.copy(alpha = 0.16f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = tile.icon,
+                                            contentDescription = tile.title,
+                                            tint = tile.accent,
+                                            modifier = Modifier.size(18.dp)
+                                        )
+                                    }
+                                    StatusBadge(tile.badge, tile.accent)
+                                }
+                                Spacer(Modifier.height(10.dp))
+                                Text(
+                                    text = tile.title,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = CareerTheme.colors.textPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = tile.subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = CareerTheme.colors.textSecondary,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Spacer(Modifier.height(6.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text(
+                                        "Open",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = tile.accent
+                                    )
+                                    Spacer(Modifier.width(4.dp))
+                                    Icon(
+                                        Icons.AutoMirrored.Rounded.ArrowForward,
+                                        contentDescription = null,
+                                        tint = tile.accent,
+                                        modifier = Modifier.size(14.dp)
+                                    )
+                                }
+                            }
+                        }
+                        if (rowTiles.size == 1) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DashboardAnalyticsSubPage(
+    state: CareerWorkspaceState,
+    readinessTarget: Int,
+    coachTone: String,
+    completedSkills: Int,
+    builtProjects: Int,
+    roadmapPct: Int,
+    onBack: () -> Unit,
+    onNavigate: (String) -> Unit
+) {
+    val context = LocalContext.current
+    val profile = state.profile
+
+    LazyColumn(
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxSize()
+    ) {
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onBack) {
+                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to Home")
+                    }
+                    Column {
+                        Text("Readiness & Progress Analytics", style = MaterialTheme.typography.titleLarge)
+                        Text("Target: $readinessTarget% • Coach: $coachTone", style = MaterialTheme.typography.labelSmall, color = CareerTheme.colors.cyan)
+                    }
+                }
+                OutlinedButton(onClick = {
+                    val summary = buildString {
+                        appendLine("CareerOS Progress Snapshot — ${profile.fullName}")
+                        appendLine("Target Career: ${profile.selectedCareer.ifBlank { profile.desiredRole }}")
+                        appendLine("Readiness Score: ${state.readiness.totalScore}/100 (Goal: $readinessTarget%)")
+                        appendLine("Skills Mastered: $completedSkills/${state.skills.size} • Projects Built: $builtProjects/${state.projects.size}")
+                        appendLine("Roadmap: $roadmapPct% • Streak: ${profile.streakDays} days • Study Hours: ${profile.learningHours}h")
+                    }
+                    val intent = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, summary)
+                    }
+                    try {
+                        context.startActivity(Intent.createChooser(intent, "Share Progress Snapshot"))
+                    } catch (_: Exception) {}
+                }) {
+                    Icon(Icons.Rounded.Share, null, Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Share")
+                }
+            }
+        }
+
+        item {
+            GlassCard(borderColor = CareerTheme.colors.violet.copy(alpha = 0.4f)) {
+                Text("Weighted Readiness Breakdown", style = MaterialTheme.typography.titleMedium)
+                Spacer(Modifier.height(10.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ReadinessFactorRow("Skills (25%)", state.readiness.skillsScore, CareerTheme.colors.cyan)
+                    ReadinessFactorRow("Projects (20%)", state.readiness.projectsScore, CareerTheme.colors.violet)
+                    ReadinessFactorRow("Learning (20%)", state.readiness.learningScore, CareerTheme.colors.success)
+                    ReadinessFactorRow("Resume (15%)", state.readiness.resumeScore, CareerTheme.colors.warning)
+                    ReadinessFactorRow("Interview (20%)", state.readiness.interviewScore, Color(0xFFEC4899))
+                }
+            }
+        }
+
         item {
             GlassCard {
                 SectionHeader(
                     title = "Weekly Learning Activity",
                     subtitle = if (state.isDemoMode) "Sample daily study hours (Demo Data)" else "Daily tracked learning cadence"
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(12.dp))
                 WeeklyLearningBarChart(
                     hours = CompetitionDemoData.demoWeeklyHours,
                     labels = CompetitionDemoData.demoWeekLabels
@@ -396,48 +542,37 @@ fun DashboardScreen(
             }
         }
 
-        // C. Skill Growth Chart
         item {
             GlassCard {
                 SectionHeader(
-                    title = "Skill Growth & Targets",
-                    subtitle = "Self-reported proficiency vs. role benchmarks",
+                    title = "Top Tracked Skills",
+                    subtitle = "$completedSkills mastered out of ${state.skills.size}",
                     action = {
                         OutlinedButton(onClick = { onNavigate(AppRoute.SKILL_GAP) }) {
-                            Text("Analyze Gaps")
-                        }
-                    }
-                )
-                Spacer(Modifier.height(12.dp))
-                if (state.skills.isEmpty()) {
-                    Text(
-                        "Add skills in the Skill Gap Analyzer to track progress.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = CareerTheme.colors.textSecondary
-                    )
-                } else {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        state.skills.take(5).forEach { sk ->
-                            SkillProgressBar(sk.name, sk.proficiency, sk.targetLevel)
-                        }
-                    }
-                }
-            }
-        }
-
-        // D. Career Roadmap Timeline Snapshot
-        item {
-            GlassCard {
-                SectionHeader(
-                    title = "Roadmap Timeline",
-                    subtitle = "${state.roadmapStages.count { it.status == RoadmapStatus.COMPLETED.name }} of ${state.roadmapStages.size} stages completed",
-                    action = {
-                        OutlinedButton(onClick = { onNavigate(AppRoute.ROADMAP) }) {
-                            Text("Open")
+                            Text("Open Skills")
                         }
                     }
                 )
                 Spacer(Modifier.height(10.dp))
+                state.skills.take(5).forEach { sk ->
+                    SkillProgressBar(sk.name, sk.proficiency, sk.targetLevel)
+                    Spacer(Modifier.height(8.dp))
+                }
+            }
+        }
+
+        item {
+            GlassCard {
+                SectionHeader(
+                    title = "Roadmap Snapshot",
+                    subtitle = "${state.roadmapStages.count { it.status == RoadmapStatus.COMPLETED.name }} of ${state.roadmapStages.size} stages completed",
+                    action = {
+                        OutlinedButton(onClick = { onNavigate(AppRoute.ROADMAP) }) {
+                            Text("Open Roadmap")
+                        }
+                    }
+                )
+                Spacer(Modifier.height(8.dp))
                 state.roadmapStages.take(4).forEach { st ->
                     val statusColor = when (RoadmapStatus.fromRaw(st.status)) {
                         RoadmapStatus.COMPLETED -> CareerTheme.colors.success
@@ -446,91 +581,12 @@ fun DashboardScreen(
                         RoadmapStatus.NOT_STARTED -> CareerTheme.colors.textSecondary
                     }
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp),
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            if (st.status == RoadmapStatus.COMPLETED.name) Icons.Rounded.CheckCircle else Icons.AutoMirrored.Rounded.TrendingUp,
-                            contentDescription = null,
-                            tint = statusColor,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(10.dp))
-                        Text(
-                            st.title,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = CareerTheme.colors.textPrimary,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Text(st.title, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
                         StatusBadge(RoadmapStatus.fromRaw(st.status).label, statusColor)
-                    }
-                }
-            }
-        }
-
-        // E. Recommended Actions
-        item {
-            GlassCard {
-                SectionHeader("Recommended Next Actions", "Jump directly into high-impact tasks")
-                Spacer(Modifier.height(10.dp))
-                val actions = listOf(
-                    Triple("Run AI Skill Gap Analysis", "Identify missing skills for ${profile.selectedCareer.ifBlank { "your target role" }}", AppRoute.SKILL_GAP),
-                    Triple("Optimize Resume & Export PDF", "Check keyword alignment against target JDs", AppRoute.RESUME),
-                    Triple("Take a 4-Question Mock Interview", "Practice voice or text Q&A with instant feedback", AppRoute.INTERVIEW),
-                    Triple("Explore Matching Opportunities", "Track internships & hackathons (Demo Catalog)", AppRoute.OPPORTUNITIES)
-                )
-                actions.forEach { (title, sub, route) ->
-                    Surface(
-                        shape = RoundedCornerShape(12.dp),
-                        color = CareerTheme.colors.cardElevated,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 4.dp)
-                            .clickable { onNavigate(route) }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Rounded.AutoAwesome, null, tint = CareerTheme.colors.cyan, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(title, style = MaterialTheme.typography.titleSmall, color = CareerTheme.colors.textPrimary)
-                                Text(sub, style = MaterialTheme.typography.bodySmall, color = CareerTheme.colors.textSecondary)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // F & H. Recommended Opportunities & Recent Activity
-        item {
-            GlassCard {
-                SectionHeader(
-                    title = "Recommended Opportunities",
-                    subtitle = "Sample Demo Catalog • Match scored by your skills",
-                    action = {
-                        OutlinedButton(onClick = { onNavigate(AppRoute.OPPORTUNITIES) }) {
-                            Text("Explore All")
-                        }
-                    }
-                )
-                Spacer(Modifier.height(8.dp))
-                CompetitionDemoData.demoCatalogOpportunities.take(3).forEach { opp ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(opp.title, style = MaterialTheme.typography.titleSmall, color = CareerTheme.colors.textPrimary)
-                            Text("${opp.organization} • ${opp.deadline}", style = MaterialTheme.typography.bodySmall, color = CareerTheme.colors.textSecondary)
-                        }
-                        StatusBadge(opp.category, CareerTheme.colors.violet)
                     }
                 }
             }

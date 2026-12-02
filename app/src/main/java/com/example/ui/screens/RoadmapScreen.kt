@@ -15,7 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
@@ -120,7 +120,7 @@ fun RoadmapScreen(
             item { AiLoadingCard("Gemini is crafting your personalized milestone roadmap...") }
         }
 
-        items(stages, key = { it.id.ifBlank { it.title } }) { stage ->
+        itemsIndexed(stages, key = { idx, st -> st.id.ifBlank { "stage_${idx}_${st.title}" } }) { _, stage ->
             var expanded by remember(stage.id) { mutableStateOf(stage.status == RoadmapStatus.IN_PROGRESS.name) }
             val statusEnum = RoadmapStatus.fromRaw(stage.status)
             val statusColor = when (statusEnum) {

@@ -425,9 +425,12 @@ private fun exportAndShareResumePdf(
             if (content.isBlank() || y > 790f) return
             canvas.drawText(title, 40f, y, headingPaint)
             y += 14f
-            content.chunked(82).take(8).forEach { line ->
+            val wrappedLines = content.lines().flatMap { line ->
+                if (line.isBlank()) listOf("") else line.chunked(82)
+            }.take(12)
+            wrappedLines.forEach { line ->
                 if (y <= 800f) {
-                    canvas.drawText(line.replace("\n", " "), 40f, y, bodyPaint)
+                    canvas.drawText(line, 40f, y, bodyPaint)
                     y += 13f
                 }
             }

@@ -1,7 +1,10 @@
 package com.example.ui.screens
 
 import android.content.Intent
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -12,16 +15,23 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.ArrowForward
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Balance
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Timer
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -33,8 +43,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +54,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -63,6 +74,13 @@ import com.example.ui.theme.CareerTheme
 import com.example.ui.viewmodel.AiTaskState
 import kotlinx.coroutines.delay
 
+private enum class ToolkitSubPage(val title: String, val subtitle: String, val icon: ImageVector) {
+    FOCUS("Deep Focus Study Timer", "Track study sprints & log workspace hours", Icons.Rounded.Timer),
+    OUTREACH("AI Outreach Composer", "Recruiter emails, LinkedIn referrals & coffee chats", Icons.Rounded.MailOutline),
+    OFFERS("Offer & Path Decision Studio", "Compare offers & get negotiation tips", Icons.Rounded.Balance),
+    SIMULATOR("Readiness What-If Simulator", "Preview how pillar gains lift your score", Icons.Rounded.Speed)
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CareerToolkitScreen(
@@ -78,22 +96,81 @@ fun CareerToolkitScreen(
 ) {
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
-    var activeTab by remember { mutableIntStateOf(0) }
+    var activeSubPage by remember { mutableStateOf<ToolkitSubPage?>(null) }
+
+    BackHandler(enabled = activeSubPage != null) {
+        activeSubPage = null
+    }
+
+    if (activeSubPage == null) {
+        LazyColumn(
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            item {
+                SectionHeader(
+                    title = "Career Toolkit",
+                    subtitle = "Choose an option below to open its dedicated tool page"
+                )
+            }
+            ToolkitSubPage.entries.forEach { page ->
+                item {
+                    val accent = when (page) {
+                        ToolkitSubPage.FOCUS -> CareerTheme.colors.cyan
+                        ToolkitSubPage.OUTREACH -> CareerTheme.colors.violet
+                        ToolkitSubPage.OFFERS -> CareerTheme.colors.success
+                        ToolkitSubPage.SIMULATOR -> CareerTheme.colors.warning
+                    }
+                    GlassCard(
+                        onClick = { activeSubPage = page },
+                        borderColor = accent.copy(alpha = 0.4f),
+                        modifier = Modifier.fillMaxWidth().testTag("toolkit_option_${page.name.lowercase()}")
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(accent.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(page.icon, contentDescription = null, tint = accent)
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(page.title, style = MaterialTheme.typography.titleMedium)
+                                Text(page.subtitle, style = MaterialTheme.typography.bodySmall, color = CareerTheme.colors.textSecondary)
+                            }
+                            Icon(Icons.AutoMirrored.Rounded.ArrowForward, contentDescription = "Open ${page.title}", tint = accent)
+                        }
+                    }
+                }
+            }
+        }
+        return
+    }
+
+    val currentSubPage = activeSubPage ?: return
 
     Column(modifier = Modifier.fillMaxSize()) {
-        TabRow(
-            selectedTabIndex = activeTab,
-            containerColor = CareerTheme.colors.bgSecondary,
-            contentColor = CareerTheme.colors.cyan
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Tab(selected = activeTab == 0, onClick = { activeTab = 0 }, text = { Text("Focus") })
-            Tab(selected = activeTab == 1, onClick = { activeTab = 1 }, text = { Text("Outreach") })
-            Tab(selected = activeTab == 2, onClick = { activeTab = 2 }, text = { Text("Offers") })
-            Tab(selected = activeTab == 3, onClick = { activeTab = 3 }, text = { Text("Simulator") })
+            IconButton(onClick = { activeSubPage = null }) {
+                Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back to Career Toolkit")
+            }
+            Column {
+                Text(currentSubPage.title, style = MaterialTheme.typography.titleMedium)
+                Text(currentSubPage.subtitle, style = MaterialTheme.typography.labelSmall, color = CareerTheme.colors.textSecondary)
+            }
         }
 
-        when (activeTab) {
-            0 -> {
+        when (currentSubPage) {
+            ToolkitSubPage.FOCUS -> {
                 var presetMinutes by remember { mutableIntStateOf(25) }
                 var remainingSeconds by remember { mutableIntStateOf(25 * 60) }
                 var running by remember { mutableStateOf(false) }
@@ -123,12 +200,6 @@ fun CareerToolkitScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    item {
-                        SectionHeader(
-                            title = "Deep Focus Study Timer",
-                            subtitle = "Build streaks & log verified study sprints directly to your CareerOS workspace"
-                        )
-                    }
                     item {
                         GlassCard(borderColor = CareerTheme.colors.cyan.copy(alpha = 0.5f)) {
                             Row(
@@ -215,7 +286,7 @@ fun CareerToolkitScreen(
                 }
             }
 
-            1 -> {
+            ToolkitSubPage.OUTREACH -> {
                 var outreachType by remember { mutableStateOf("LinkedIn Referral Request") }
                 var recipientRole by remember { mutableStateOf("Senior Software Engineer / Recruiter") }
                 var company by remember { mutableStateOf("Atlassian") }
@@ -227,12 +298,6 @@ fun CareerToolkitScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    item {
-                        SectionHeader(
-                            title = "AI Networking & Outreach Composer",
-                            subtitle = "Craft personalized recruiter emails, referral asks, and alumni coffee chats"
-                        )
-                    }
                     item {
                         GlassCard {
                             Text("Outreach Format", style = MaterialTheme.typography.titleSmall)
@@ -302,7 +367,11 @@ fun CareerToolkitScreen(
                                                 type = "text/plain"
                                                 putExtra(Intent.EXTRA_TEXT, outreachAiState.data)
                                             }
-                                            context.startActivity(Intent.createChooser(intent, "Share Outreach Message"))
+                                            try {
+                                                context.startActivity(Intent.createChooser(intent, "Share Outreach Message"))
+                                            } catch (_: Exception) {
+                                                onNotify("No share app available on this device")
+                                            }
                                         }) {
                                             Icon(Icons.Rounded.Share, contentDescription = "Share outreach")
                                         }
@@ -317,7 +386,7 @@ fun CareerToolkitScreen(
                 }
             }
 
-            2 -> {
+            ToolkitSubPage.OFFERS -> {
                 var optionA by remember { mutableStateOf("High-Growth AI Startup Intern") }
                 var detailsA by remember { mutableStateOf("Stipend: ₹45k/mo, Remote, Full-stack + LLM ownership, PPO opportunity, small 12-person team.") }
                 var optionB by remember { mutableStateOf("Enterprise Cloud Software Intern") }
@@ -329,12 +398,6 @@ fun CareerToolkitScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    item {
-                        SectionHeader(
-                            title = "Offer & Career Path Decision Studio",
-                            subtitle = "Compare two internships, job offers, or specialization tracks objectively"
-                        )
-                    }
                     item {
                         GlassCard {
                             OutlinedTextField(optionA, { optionA = it }, label = { Text("Option A Title") }, modifier = Modifier.fillMaxWidth())
@@ -372,7 +435,7 @@ fun CareerToolkitScreen(
                 }
             }
 
-            else -> {
+            ToolkitSubPage.SIMULATOR -> {
                 var simSkills by remember(readiness.skillsScore) { mutableFloatStateOf(readiness.skillsScore.toFloat()) }
                 var simProjects by remember(readiness.projectsScore) { mutableFloatStateOf(readiness.projectsScore.toFloat()) }
                 var simLearning by remember(readiness.learningScore) { mutableFloatStateOf(readiness.learningScore.toFloat()) }
@@ -393,12 +456,6 @@ fun CareerToolkitScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxSize()
                 ) {
-                    item {
-                        SectionHeader(
-                            title = "Readiness \"What-If\" Simulator",
-                            subtitle = "Test how improving each pillar moves you toward your ${readinessTarget}% target"
-                        )
-                    }
                     item {
                         GlassCard(borderColor = CareerTheme.colors.violet.copy(alpha = 0.5f)) {
                             Row(
