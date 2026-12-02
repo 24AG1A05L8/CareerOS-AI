@@ -1,0 +1,238 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated student or mentor profile, career preferences, onboarding state, and public portfolio settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "fullName": { "type": "string", "description": "Student full name." },
+        "email": { "type": "string", "description": "Account email address." },
+        "profileRole": { "type": "string", "enum": ["STUDENT", "MENTOR"], "description": "Account persona role." },
+        "collegeName": { "type": "string" },
+        "degree": { "type": "string" },
+        "branch": { "type": "string" },
+        "academicYear": { "type": "string" },
+        "graduationYear": { "type": "string" },
+        "location": { "type": "string" },
+        "interests": { "type": "array" },
+        "desiredRole": { "type": "string" },
+        "dreamCompanies": { "type": "string" },
+        "preferredIndustries": { "type": "string" },
+        "postGradGoal": { "type": "string" },
+        "targetSalary": { "type": "string" },
+        "dailyLearningMinutes": { "type": "integer" },
+        "learningStyle": { "type": "string" },
+        "experienceLevel": { "type": "string" },
+        "learningGoals": { "type": "string" },
+        "selectedCareer": { "type": "string" },
+        "onboardingDone": { "type": "boolean" },
+        "streakDays": { "type": "integer" },
+        "learningHours": { "type": "integer" },
+        "publicPortfolioSlug": { "type": "string" },
+        "portfolioBio": { "type": "string" },
+        "githubUrl": { "type": "string" },
+        "linkedinUrl": { "type": "string" },
+        "showEmailPublic": { "type": "boolean" },
+        "dailyChallengeTitle": { "type": "string" },
+        "dailyChallengeCompleted": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on creation." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update." }
+      },
+      "required": ["userId", "fullName", "email", "profileRole", "createdAt", "updatedAt"]
+    },
+    "RoadmapStage": {
+      "title": "RoadmapStage",
+      "description": "Personalized career roadmap stage with learning objectives, resources, project suggestion, and task checklist.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "orderIndex": { "type": "integer" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "durationLabel": { "type": "string" },
+        "status": { "type": "string", "enum": ["NOT_STARTED", "IN_PROGRESS", "COMPLETED", "PAUSED"] },
+        "objectives": { "type": "array" },
+        "requiredSkills": { "type": "array" },
+        "topics": { "type": "array" },
+        "resources": { "type": "array" },
+        "projectSuggestion": { "type": "string" },
+        "deadlineLabel": { "type": "string" },
+        "tasks": { "type": "array" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "orderIndex", "title", "status", "createdAt", "updatedAt"]
+    },
+    "UserSkill": {
+      "title": "UserSkill",
+      "description": "Tracked skill with self-reported proficiency, target level, and priority.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "proficiency": { "type": "integer" },
+        "targetLevel": { "type": "integer" },
+        "priority": { "type": "string", "enum": ["HIGH", "MEDIUM", "LOW"] },
+        "selfReported": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "name", "category", "proficiency", "targetLevel", "priority", "selfReported", "createdAt", "updatedAt"]
+    },
+    "StudentProject": {
+      "title": "StudentProject",
+      "description": "Portfolio project built or planned by the student with AI documentation and review notes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "description": { "type": "string" },
+        "problemStatement": { "type": "string" },
+        "techStack": { "type": "array" },
+        "githubUrl": { "type": "string" },
+        "liveUrl": { "type": "string" },
+        "status": { "type": "string", "enum": ["PLANNING", "IN_PROGRESS", "COMPLETED"] },
+        "completionDate": { "type": "string" },
+        "aiDocumentation": { "type": "string" },
+        "aiReviewFeedback": { "type": "string" },
+        "imageUri": { "type": "string" },
+        "publicVisible": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "category", "status", "publicVisible", "createdAt", "updatedAt"]
+    },
+    "OpportunityApplication": {
+      "title": "OpportunityApplication",
+      "description": "Saved or tracked internship, hackathon, job, or scholarship opportunity.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "opportunityId": { "type": "string" },
+        "title": { "type": "string" },
+        "organization": { "type": "string" },
+        "category": { "type": "string" },
+        "location": { "type": "string" },
+        "remote": { "type": "boolean" },
+        "paid": { "type": "boolean" },
+        "deadline": { "type": "string" },
+        "sourceLabel": { "type": "string" },
+        "demoSample": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["SAVED", "PLANNING", "APPLIED", "ASSESSMENT", "INTERVIEW", "SELECTED", "REJECTED"] },
+        "skillsRequired": { "type": "array" },
+        "eligibility": { "type": "string" },
+        "notes": { "type": "string" },
+        "coverLetterDraft": { "type": "string" },
+        "matchScore": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "opportunityId", "title", "organization", "category", "status", "demoSample", "createdAt", "updatedAt"]
+    },
+    "ResumeProfile": {
+      "title": "ResumeProfile",
+      "description": "Student resume version with structured sections, template selection, and AI analysis feedback.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "versionName": { "type": "string" },
+        "templateStyle": { "type": "string", "enum": ["MODERN", "MINIMAL", "TECH"] },
+        "fullName": { "type": "string" },
+        "headline": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "location": { "type": "string" },
+        "careerObjective": { "type": "string" },
+        "educationSummary": { "type": "string" },
+        "technicalSkills": { "type": "array" },
+        "projectsSummary": { "type": "string" },
+        "experienceSummary": { "type": "string" },
+        "certificationsSummary": { "type": "string" },
+        "achievementsSummary": { "type": "string" },
+        "positionsSummary": { "type": "string" },
+        "lastAiScore": { "type": "integer" },
+        "lastAiFeedback": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "versionName", "templateStyle", "fullName", "createdAt", "updatedAt"]
+    },
+    "InterviewSessionRecord": {
+      "title": "InterviewSessionRecord",
+      "description": "Completed AI mock interview evaluation report and practice recommendations.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "targetRole": { "type": "string" },
+        "category": { "type": "string" },
+        "difficulty": { "type": "string", "enum": ["BEGINNER", "INTERMEDIATE", "ADVANCED"] },
+        "experienceLevel": { "type": "string" },
+        "questionsCount": { "type": "integer" },
+        "communicationScore": { "type": "integer" },
+        "technicalScore": { "type": "integer" },
+        "relevanceScore": { "type": "integer" },
+        "structureScore": { "type": "integer" },
+        "overallFeedback": { "type": "string" },
+        "practiceTopics": { "type": "array" },
+        "transcriptSummary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "targetRole", "category", "difficulty", "communicationScore", "technicalScore", "relevanceScore", "structureScore", "createdAt", "updatedAt"]
+    },
+    "LearningActivityItem": {
+      "title": "LearningActivityItem",
+      "description": "Saved learning bookmarks, study plans, quiz results, flashcards, and summaries.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "itemType": { "type": "string", "enum": ["BOOKMARK", "STUDY_PLAN", "QUIZ_RESULT", "FLASHCARD_SET", "SUMMARY"] },
+        "content": { "type": "string" },
+        "scorePercent": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "category", "itemType", "completed", "scorePercent", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile and career onboarding settings."
+    },
+    "/users/{userId}/roadmapStages/{stageId}": {
+      "schema": { "$ref": "#/entities/RoadmapStage" },
+      "description": "User-scoped career roadmap stages."
+    },
+    "/users/{userId}/skills/{skillId}": {
+      "schema": { "$ref": "#/entities/UserSkill" },
+      "description": "User-scoped skill proficiency and gap tracking items."
+    },
+    "/users/{userId}/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/StudentProject" },
+      "description": "User-scoped portfolio projects."
+    },
+    "/users/{userId}/applications/{appId}": {
+      "schema": { "$ref": "#/entities/OpportunityApplication" },
+      "description": "User-scoped saved opportunities and application tracker entries."
+    },
+    "/users/{userId}/resumes/{resumeId}": {
+      "schema": { "$ref": "#/entities/ResumeProfile" },
+      "description": "User-scoped resume versions and AI review history."
+    },
+    "/users/{userId}/interviews/{interviewId}": {
+      "schema": { "$ref": "#/entities/InterviewSessionRecord" },
+      "description": "User-scoped mock interview reports."
+    },
+    "/users/{userId}/learningItems/{itemId}": {
+      "schema": { "$ref": "#/entities/LearningActivityItem" },
+      "description": "User-scoped learning bookmarks, quizzes, flashcards, and study plans."
+    }
+  }
+}

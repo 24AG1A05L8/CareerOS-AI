@@ -1,0 +1,452 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all access by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isOptStr(data, key, maxLen) {
+      return !(key in data) || (data[key] is string && data[key].size() <= maxLen);
+    }
+
+    function isOptInt(data, key, minVal, maxVal) {
+      return !(key in data) || (data[key] is int && data[key] >= minVal && data[key] <= maxVal);
+    }
+
+    function isOptBool(data, key) {
+      return !(key in data) || (data[key] is bool);
+    }
+
+    function isOptStrList(data, key, maxItems) {
+      return !(key in data) || (data[key] is list && data[key].size() <= maxItems && (data[key].size() == 0 || data[key][0] is string));
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+             data.email is string && data.email.size() <= 160 &&
+             data.profileRole in ['STUDENT', 'MENTOR'] &&
+             isOptStr(data, 'collegeName', 160) &&
+             isOptStr(data, 'degree', 120) &&
+             isOptStr(data, 'branch', 120) &&
+             isOptStr(data, 'academicYear', 40) &&
+             isOptStr(data, 'graduationYear', 20) &&
+             isOptStr(data, 'location', 120) &&
+             isOptStrList(data, 'interests', 20) &&
+             isOptStr(data, 'desiredRole', 120) &&
+             isOptStr(data, 'dreamCompanies', 300) &&
+             isOptStr(data, 'preferredIndustries', 240) &&
+             isOptStr(data, 'postGradGoal', 80) &&
+             isOptStr(data, 'targetSalary', 80) &&
+             isOptInt(data, 'dailyLearningMinutes', 5, 720) &&
+             isOptStr(data, 'learningStyle', 80) &&
+             isOptStr(data, 'experienceLevel', 60) &&
+             isOptStr(data, 'learningGoals', 500) &&
+             isOptStr(data, 'selectedCareer', 120) &&
+             isOptBool(data, 'onboardingDone') &&
+             isOptInt(data, 'streakDays', 0, 3650) &&
+             isOptInt(data, 'learningHours', 0, 50000) &&
+             isOptStr(data, 'publicPortfolioSlug', 80) &&
+             isOptStr(data, 'portfolioBio', 600) &&
+             isOptStr(data, 'githubUrl', 240) &&
+             isOptStr(data, 'linkedinUrl', 240) &&
+             isOptBool(data, 'showEmailPublic') &&
+             isOptStr(data, 'dailyChallengeTitle', 240) &&
+             isOptBool(data, 'dailyChallengeCompleted') &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidRoadmapStage(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.orderIndex is int && data.orderIndex >= 0 && data.orderIndex <= 50 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.status in ['NOT_STARTED', 'IN_PROGRESS', 'COMPLETED', 'PAUSED'] &&
+             isOptStr(data, 'description', 1500) &&
+             isOptStr(data, 'durationLabel', 60) &&
+             isOptStrList(data, 'objectives', 20) &&
+             isOptStrList(data, 'requiredSkills', 30) &&
+             isOptStrList(data, 'topics', 30) &&
+             isOptStrList(data, 'resources', 20) &&
+             isOptStr(data, 'projectSuggestion', 500) &&
+             isOptStr(data, 'deadlineLabel', 60) &&
+             (!('tasks' in data) || (data.tasks is list && data.tasks.size() <= 40)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidUserSkill(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.proficiency is int && data.proficiency >= 0 && data.proficiency <= 100 &&
+             data.targetLevel is int && data.targetLevel >= 0 && data.targetLevel <= 100 &&
+             data.priority in ['HIGH', 'MEDIUM', 'LOW'] &&
+             data.selfReported is bool &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidStudentProject(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 140 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.status in ['PLANNING', 'IN_PROGRESS', 'COMPLETED'] &&
+             data.publicVisible is bool &&
+             isOptStr(data, 'description', 3000) &&
+             isOptStr(data, 'problemStatement', 2000) &&
+             isOptStrList(data, 'techStack', 25) &&
+             isOptStr(data, 'githubUrl', 300) &&
+             isOptStr(data, 'liveUrl', 300) &&
+             isOptStr(data, 'completionDate', 40) &&
+             isOptStr(data, 'aiDocumentation', 15000) &&
+             isOptStr(data, 'aiReviewFeedback', 10000) &&
+             isOptStr(data, 'imageUri', 500) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidOpportunityApplication(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.opportunityId is string && data.opportunityId.size() >= 1 && data.opportunityId.size() <= 120 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.organization is string && data.organization.size() >= 1 && data.organization.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.status in ['SAVED', 'PLANNING', 'APPLIED', 'ASSESSMENT', 'INTERVIEW', 'SELECTED', 'REJECTED'] &&
+             data.demoSample is bool &&
+             isOptStr(data, 'location', 120) &&
+             isOptBool(data, 'remote') &&
+             isOptBool(data, 'paid') &&
+             isOptStr(data, 'deadline', 60) &&
+             isOptStr(data, 'sourceLabel', 120) &&
+             isOptStrList(data, 'skillsRequired', 25) &&
+             isOptStr(data, 'eligibility', 240) &&
+             isOptStr(data, 'notes', 2000) &&
+             isOptStr(data, 'coverLetterDraft', 10000) &&
+             isOptInt(data, 'matchScore', 0, 100) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidResumeProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.versionName is string && data.versionName.size() >= 1 && data.versionName.size() <= 100 &&
+             data.templateStyle in ['MODERN', 'MINIMAL', 'TECH'] &&
+             data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120 &&
+             isOptStr(data, 'headline', 160) &&
+             isOptStr(data, 'email', 160) &&
+             isOptStr(data, 'phone', 40) &&
+             isOptStr(data, 'location', 120) &&
+             isOptStr(data, 'careerObjective', 2000) &&
+             isOptStr(data, 'educationSummary', 3000) &&
+             isOptStrList(data, 'technicalSkills', 40) &&
+             isOptStr(data, 'projectsSummary', 5000) &&
+             isOptStr(data, 'experienceSummary', 5000) &&
+             isOptStr(data, 'certificationsSummary', 3000) &&
+             isOptStr(data, 'achievementsSummary', 3000) &&
+             isOptStr(data, 'positionsSummary', 3000) &&
+             isOptInt(data, 'lastAiScore', 0, 100) &&
+             isOptStr(data, 'lastAiFeedback', 12000) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidInterviewSessionRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.targetRole is string && data.targetRole.size() >= 1 && data.targetRole.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.difficulty in ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'] &&
+             data.communicationScore is int && data.communicationScore >= 0 && data.communicationScore <= 100 &&
+             data.technicalScore is int && data.technicalScore >= 0 && data.technicalScore <= 100 &&
+             data.relevanceScore is int && data.relevanceScore >= 0 && data.relevanceScore <= 100 &&
+             data.structureScore is int && data.structureScore >= 0 && data.structureScore <= 100 &&
+             isOptStr(data, 'experienceLevel', 60) &&
+             isOptInt(data, 'questionsCount', 1, 30) &&
+             isOptStr(data, 'overallFeedback', 8000) &&
+             isOptStrList(data, 'practiceTopics', 20) &&
+             isOptStr(data, 'transcriptSummary', 15000) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidLearningActivityItem(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 60 &&
+             data.itemType in ['BOOKMARK', 'STUDY_PLAN', 'QUIZ_RESULT', 'FLASHCARD_SET', 'SUMMARY'] &&
+             data.completed is bool &&
+             data.scorePercent is int && data.scorePercent >= 0 && data.scorePercent <= 100 &&
+             isOptStr(data, 'content', 15000) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll(['userId', 'fullName', 'email', 'profileRole', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'fullName', 'email', 'profileRole', 'collegeName', 'degree', 'branch',
+                         'academicYear', 'graduationYear', 'location', 'interests', 'desiredRole',
+                         'dreamCompanies', 'preferredIndustries', 'postGradGoal', 'targetSalary',
+                         'dailyLearningMinutes', 'learningStyle', 'experienceLevel', 'learningGoals',
+                         'selectedCareer', 'onboardingDone', 'streakDays', 'learningHours',
+                         'publicPortfolioSlug', 'portfolioBio', 'githubUrl', 'linkedinUrl',
+                         'showEmailPublic', 'dailyChallengeTitle', 'dailyChallengeCompleted',
+                         'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'fullName', 'email', 'profileRole', 'collegeName', 'degree', 'branch',
+                         'academicYear', 'graduationYear', 'location', 'interests', 'desiredRole',
+                         'dreamCompanies', 'preferredIndustries', 'postGradGoal', 'targetSalary',
+                         'dailyLearningMinutes', 'learningStyle', 'experienceLevel', 'learningGoals',
+                         'selectedCareer', 'onboardingDone', 'streakDays', 'learningHours',
+                         'publicPortfolioSlug', 'portfolioBio', 'githubUrl', 'linkedinUrl',
+                         'showEmailPublic', 'dailyChallengeTitle', 'dailyChallengeCompleted',
+                         'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /roadmapStages/{stageId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(stageId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(stageId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'orderIndex', 'title', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'orderIndex', 'title', 'description', 'durationLabel', 'status',
+                           'objectives', 'requiredSkills', 'topics', 'resources', 'projectSuggestion',
+                           'deadlineLabel', 'tasks', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidRoadmapStage(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(stageId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidRoadmapStage(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'orderIndex', 'title', 'description', 'durationLabel', 'status',
+                           'objectives', 'requiredSkills', 'topics', 'resources', 'projectSuggestion',
+                           'deadlineLabel', 'tasks', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(stageId);
+      }
+
+      match /skills/{skillId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(skillId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(skillId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'name', 'category', 'proficiency', 'targetLevel', 'priority', 'selfReported', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'name', 'category', 'proficiency', 'targetLevel', 'priority',
+                           'selfReported', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidUserSkill(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(skillId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidUserSkill(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'category', 'proficiency', 'targetLevel', 'priority',
+                           'selfReported', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(skillId);
+      }
+
+      match /projects/{projectId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(projectId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'title', 'category', 'status', 'publicVisible', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'category', 'description', 'problemStatement', 'techStack',
+                           'githubUrl', 'liveUrl', 'status', 'completionDate', 'aiDocumentation',
+                           'aiReviewFeedback', 'imageUri', 'publicVisible', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidStudentProject(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(projectId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidStudentProject(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'category', 'description', 'problemStatement', 'techStack',
+                           'githubUrl', 'liveUrl', 'status', 'completionDate', 'aiDocumentation',
+                           'aiReviewFeedback', 'imageUri', 'publicVisible', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(projectId);
+      }
+
+      match /applications/{appId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(appId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(appId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'opportunityId', 'title', 'organization', 'category', 'status', 'demoSample', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'opportunityId', 'title', 'organization', 'category', 'location',
+                           'remote', 'paid', 'deadline', 'sourceLabel', 'demoSample', 'status',
+                           'skillsRequired', 'eligibility', 'notes', 'coverLetterDraft', 'matchScore',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidOpportunityApplication(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(appId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidOpportunityApplication(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'opportunityId', 'title', 'organization', 'category', 'location',
+                           'remote', 'paid', 'deadline', 'sourceLabel', 'demoSample', 'status',
+                           'skillsRequired', 'eligibility', 'notes', 'coverLetterDraft', 'matchScore',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(appId);
+      }
+
+      match /resumes/{resumeId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(resumeId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(resumeId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'versionName', 'templateStyle', 'fullName', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'versionName', 'templateStyle', 'fullName', 'headline', 'email',
+                           'phone', 'location', 'careerObjective', 'educationSummary', 'technicalSkills',
+                           'projectsSummary', 'experienceSummary', 'certificationsSummary',
+                           'achievementsSummary', 'positionsSummary', 'lastAiScore', 'lastAiFeedback',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidResumeProfile(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(resumeId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidResumeProfile(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'versionName', 'templateStyle', 'fullName', 'headline', 'email',
+                           'phone', 'location', 'careerObjective', 'educationSummary', 'technicalSkills',
+                           'projectsSummary', 'experienceSummary', 'certificationsSummary',
+                           'achievementsSummary', 'positionsSummary', 'lastAiScore', 'lastAiFeedback',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(resumeId);
+      }
+
+      match /interviews/{interviewId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(interviewId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(interviewId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'targetRole', 'category', 'difficulty', 'communicationScore', 'technicalScore', 'relevanceScore', 'structureScore', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'targetRole', 'category', 'difficulty', 'experienceLevel',
+                           'questionsCount', 'communicationScore', 'technicalScore', 'relevanceScore',
+                           'structureScore', 'overallFeedback', 'practiceTopics', 'transcriptSummary',
+                           'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidInterviewSessionRecord(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(interviewId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidInterviewSessionRecord(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'targetRole', 'category', 'difficulty', 'experienceLevel',
+                           'questionsCount', 'communicationScore', 'technicalScore', 'relevanceScore',
+                           'structureScore', 'overallFeedback', 'practiceTopics', 'transcriptSummary',
+                           'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(interviewId);
+      }
+
+      match /learningItems/{itemId} {
+        allow list: if isOwner(userId);
+        allow get: if isOwner(userId) && isValidId(itemId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll(['userId', 'title', 'category', 'itemType', 'completed', 'scorePercent', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'title', 'category', 'itemType', 'content', 'scorePercent',
+                           'completed', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidLearningActivityItem(incoming());
+
+        allow update: if isOwner(userId) &&
+                         isValidId(itemId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         isValidLearningActivityItem(incoming()) &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'category', 'itemType', 'content', 'scorePercent',
+                           'completed', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(itemId);
+      }
+    }
+  }
+}
